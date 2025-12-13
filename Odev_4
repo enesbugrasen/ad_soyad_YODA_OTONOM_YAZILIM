@@ -1,3 +1,5 @@
+DOKÜMANTASYON
+
 1. Temel Görüntü ve Video İşlemleri
 cv.imread(path): Belirtilen yoldaki resmi okur ve bir piksel matrisi olarak getirir.
 
@@ -118,7 +120,103 @@ face_cascade.detectMultiScale: Görüntüdeki yüzleri arar. Parametre olarak sc
 
 
 
+4.2 TEMEL GÖRÜNTÜ İŞLEME PRATİĞİ KODU
 
+import cv2
+import time
+
+# 1. Webcam'i başlatıyoruz (0 genelde varsayılan kameradır)
+cap = cv2.VideoCapture(0)
+
+# 2. Yüz tanıma için Haar Cascade modelini yüklüyoruz
+
+face_cascade = cv2.CascadeClassifier('haarcascade_frontalface_default.xml')
+
+# Hareket izini çizmek için merkez noktaları tutacağımız liste
+center_points = [] 
+
+# Zaman takibi için değişken
+start_time = None
+
+while True:
+    # Kameradan bir kare (frame) oku
+    ret, frame = cap.read()
+    
+    # Eğer kamera açılmazsa veya görüntü gelmezse döngüyü kır
+    if not ret:
+        print("Kamera görüntüsü alınamadı!")
+        break
+
+    # Kamerayı aynalamak (ayna etkisi) daha doğal bir kullanım sağlar
+    frame = cv2.flip(frame, 1)
+
+    # İşlem yükünü azaltmak ve algılamayı kolaylaştırmak için griye çevir
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+
+    # Yüzleri tespit et
+    # scaleFactor=1.1: %10 küçülterek tarar, minNeighbors=4: Hata payını azaltır
+    faces = face_cascade.detectMultiScale(gray, 1.1, 4)
+
+    # --- Yüz Tespit Edildiyse ---
+    if len(faces) > 0:
+        
+        # Birden fazla yüz varsa, sadece ilkine (faces[0]) odaklanalım
+        (x, y, w, h) = faces[0]
+        
+        # 1. Bounding Box (Kutu) Çizimi
+        cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 255, 0), 2)
+        
+        # 2. Merkez Koordinatlarını Hesapla
+        # x + genişliğin yarısı, y + yüksekliğin yarısı
+        center_x = x + w // 2
+        center_y = y + h // 2
+        
+        # Sol üst köşeye koordinatları yazdır
+        coord_text = f"Merkez: ({center_x}, {center_y})"
+        cv2.putText(frame, coord_text, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 0, 0), 2)
+
+        # 3. Hareket Görselleştirme (Son 60 nokta)
+        # Listeye yeni merkezi ekle
+        center_points.append((center_x, center_y))
+        
+        # Eğer liste 60'tan büyükse en eski noktayı sil (kuyruk mantığı)
+        if len(center_points) > 60:
+            center_points.pop(0)
+
+        # Noktaları birleştirerek çizgi çiz
+        for i in range(1, len(center_points)):
+            # Önceki nokta ile şimdiki nokta arasına çizgi çek
+            cv2.line(frame, center_points[i-1], center_points[i], (0, 0, 255), 2)
+
+        # 4. Sayaç Mekanizması
+        if start_time is None:
+            # Yüz ilk kez görüldü, saati başlat
+            start_time = time.time()
+        
+        # Geçen süreyi hesapla
+        elapsed_time = int(time.time() - start_time)
+        
+        # Sağ üst köşeye süreyi yazdır
+        # frame.shape[1] genişliği verir, oradan biraz sola gidip yazıyoruz
+        timer_text = f"Sure: {elapsed_time} sn"
+        cv2.putText(frame, timer_text, (frame.shape[1] - 200, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
+
+    # --- Yüz Tespit Edilemediyse ---
+    else:
+        # Yüz kayboldu, sayacı ve hareket listesini sıfırla
+        start_time = None
+        center_points = [] 
+
+    # Sonucu ekranda göster
+    cv2.imshow('Yuz Tanima ve Takip Uygulamasi', frame)
+
+    # 'q' tuşuna basınca çık (1 milisaniye bekle)
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break
+
+# Temizlik yap
+cap.release()
+cv2.destroyAllWindows()
 
 
 
